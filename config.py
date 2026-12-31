@@ -16,6 +16,8 @@ class Settings:
     odbc_driver_preference: str = "ODBC Driver 18 for SQL Server"
     query_timeout_seconds: int = 30
     max_result_rows: int = 1000
+    ai_provider: str = "openai"
+    openai_model: str = ""
 
 
 def load_settings(env_file: str | Path | None = None) -> Settings:
@@ -32,4 +34,6 @@ def load_settings(env_file: str | Path | None = None) -> Settings:
         odbc_driver_preference=os.getenv("ODBC_DRIVER_PREFERENCE", Settings.odbc_driver_preference),
         query_timeout_seconds=int(os.getenv("QUERY_TIMEOUT_SECONDS", "30")),
         max_result_rows=int(os.getenv("MAX_RESULT_ROWS", "1000")),
+        ai_provider=os.getenv("AI_PROVIDER", "openai"),
+        openai_model=os.getenv("OPENAI_MODEL", ""),
     )

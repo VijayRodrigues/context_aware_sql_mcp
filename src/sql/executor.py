@@ -12,7 +12,6 @@ def execute_read_query(settings: Settings, sql: str, allowed_tables: set[str]) -
     started = perf_counter()
     with connect(settings) as connection:
         cursor = connection.cursor()
-        cursor.timeout = settings.query_timeout_seconds
         cursor.execute(sql)
         columns = [d[0] for d in cursor.description]
         rows = cursor.fetchmany(settings.max_result_rows)
