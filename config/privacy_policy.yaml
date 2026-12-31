@@ -1,0 +1,13 @@
+allow_restoration: true
+columns:
+  firstname: pseudonymise
+  lastname: pseudonymise
+  name: pseudonymise
+  email: pseudonymise
+  phone: redact
+  accountnumber: pseudonymise
+  customernumber: pseudonymise
+  customerid: retain
+  amount: retain
+  balance: retain
+  count: retain
