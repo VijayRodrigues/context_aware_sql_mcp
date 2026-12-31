@@ -18,6 +18,8 @@ class Settings:
     max_result_rows: int = 1000
     ai_provider: str = "openai"
     openai_model: str = ""
+    synthetic_data_dir: str = "data/synthetic"
+    privacy_policy_path: str = "config/privacy_policy.yaml"
 
 
 def load_settings(env_file: str | Path | None = None) -> Settings:
@@ -36,4 +38,6 @@ def load_settings(env_file: str | Path | None = None) -> Settings:
         max_result_rows=int(os.getenv("MAX_RESULT_ROWS", "1000")),
         ai_provider=os.getenv("AI_PROVIDER", "openai"),
         openai_model=os.getenv("OPENAI_MODEL", ""),
+        synthetic_data_dir=os.getenv("SYNTHETIC_DATA_DIR", "data/synthetic"),
+        privacy_policy_path=os.getenv("PRIVACY_POLICY_PATH", "config/privacy_policy.yaml"),
     )

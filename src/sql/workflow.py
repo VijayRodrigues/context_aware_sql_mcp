@@ -20,14 +20,14 @@ class QueryWorkflow:
 
     def run(self, question: str) -> dict[str, Any]:
         schema = discover_schema(self.settings)
-        context = ContextBuilder(schema).as_text(question)
+        context = ContextBuilder(schema, self.settings.synthetic_data_dir).as_text(question)
         sql = self.provider.generate_sql(question, context)
         allowed = {t.name for t in schema.tables} | {v[1] for v in schema.views}
         valid, message = validate_sql(sql, allowed)
         if not valid:
             return {"question": question, "context": context, "sql": sql, "validated": False, "validation_message": message, "executed": False}
         result = execute_read_query(self.settings, sql, allowed)
-        policy = self.privacy_policy or PrivacyPolicy.from_file()
+        policy = self.privacy_policy or PrivacyPolicy.from_file(self.settings.privacy_policy_path)
         mappings = self.mappings or PseudonymMappings()
         result["rows"] = protect_rows(result["rows"], policy, mappings)
         return {"question": question, "context": context, "sql": sql, "validated": True, "validation_message": message, "executed": True, "result": result}

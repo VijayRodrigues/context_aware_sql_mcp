@@ -37,7 +37,7 @@ if st.button("Ask", type="primary", disabled=not question.strip()):
     if not os.getenv("OPENAI_API_KEY") or not settings.openai_model:
         st.error("Configure OPENAI_API_KEY and OPENAI_MODEL in .env first.")
         st.stop()
-    policy = PrivacyPolicy.from_file(settings.__dict__.get("privacy_policy_path", "config/privacy_policy.yaml"))
+    policy = PrivacyPolicy.from_file(settings.privacy_policy_path)
     mappings = PseudonymMappings()
     with st.status("Preparing database context", expanded=True) as status:
         try:

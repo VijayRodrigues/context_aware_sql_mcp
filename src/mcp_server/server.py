@@ -10,11 +10,16 @@ from src.database.schema import discover_schema
 from src.sql.executor import execute_read_query
 from src.sql.validator import validate_sql
 from src.synthetic.storage import load_metadata
+from src.privacy.mappings import PseudonymMappings
+from src.privacy.policy import PrivacyPolicy
+from src.privacy.protection import protect_rows
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
 settings = load_settings()
 mcp = FastMCP("context-aware-sql")
+privacy_policy = PrivacyPolicy.from_file(settings.privacy_policy_path)
+privacy_mappings = PseudonymMappings()
 
 
 def _schema(): return discover_schema(settings)
@@ -79,7 +84,9 @@ def validate_sql_query(sql: str) -> dict:
 @mcp.tool()
 def execute_read_query_tool(sql: str) -> dict:
     """Execute one validated read-only query with timeout and row limits."""
-    return execute_read_query(settings, sql, _tables())
+    result = execute_read_query(settings, sql, _tables())
+    result["rows"] = protect_rows(result["rows"], privacy_policy, privacy_mappings)
+    return result
 
 
 if __name__ == "__main__":
