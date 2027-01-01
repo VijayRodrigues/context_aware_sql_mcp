@@ -2,11 +2,13 @@
 import json
 import os
 from dataclasses import replace
+from pathlib import Path
 import streamlit as st
 from openai import OpenAI
 
 from config import load_settings
 from src.ai.openai_provider import OpenAISQLProvider
+from src.ai.agents_provider import AgentsMCPSQLProvider
 from src.privacy.mappings import PseudonymMappings
 from src.privacy.policy import PrivacyPolicy
 from src.privacy.protection import restore_response
@@ -61,6 +63,7 @@ with st.sidebar:
     st.write(f"**Database**  `{selected_database}`")
     st.write(f"**Tables**  `{len(selected_tables)}/{len(table_options)}` selected")
     st.write(f"**Model**  `{settings.openai_model or 'not configured'}`")
+    st.write("**MCP**  Local stdio server available")
     st.markdown('<div class="privacy-note">✓ Results are protected before AI processing.</div>', unsafe_allow_html=True)
     st.divider()
     st.subheader("Example questions")
@@ -81,7 +84,8 @@ if st.button("Ask", type="primary", disabled=not question.strip()):
     with st.status("Preparing database context", expanded=True) as status:
         try:
             status.write("Generating SQL from synthetic context...")
-            result = QueryWorkflow(active_settings, OpenAISQLProvider(settings.openai_model), policy, mappings, selected_tables).run(question)
+            provider = AgentsMCPSQLProvider(settings.openai_model, Path(__file__).parent)
+            result = QueryWorkflow(active_settings, provider, policy, mappings, selected_tables).run(question)
             if not result["validated"]:
                 status.update(label="SQL rejected", state="error")
                 st.error(result["validation_message"])
@@ -112,7 +116,12 @@ if st.button("Ask", type="primary", disabled=not question.strip()):
         st.caption(f"Validated • {result['result']['row_count']} row(s) • {result['result']['duration_ms']} ms")
     with table_col:
         st.subheader("Result details")
-        st.dataframe(display_rows, use_container_width=True, height=320, hide_index=True)
+        table_placeholder = st.empty()
+        table_placeholder.dataframe([], use_container_width=True, height=320, hide_index=True)
+    visible_rows = []
+    for row in display_rows:
+        visible_rows.append(row)
+        table_placeholder.dataframe(visible_rows, use_container_width=True, height=320, hide_index=True)
 
     st.subheader("Answer")
     protected_json = json.dumps(result["result"]["rows"], default=str)
@@ -130,10 +139,19 @@ Protected results: {protected_json}"""
             if text: yield text
     # The model receives protected results, but intermediate pseudonyms are not
     # shown to the user. The final local restoration is the only displayed answer.
-    with st.spinner("Preparing a clear explanation..."):
-        answer = "".join(stream_answer())
+    answer_placeholder = st.empty()
+    accumulated_answer = ""
+    with st.spinner("Streaming a clear explanation..."):
+        for chunk in stream_answer():
+            accumulated_answer += chunk
+            answer_placeholder.markdown(restore_response(accumulated_answer, policy, mappings))
+    answer = accumulated_answer
     restored_answer = restore_response(answer, policy, mappings)
     st.session_state["last_answer"] = restored_answer
-    st.write(restored_answer)
+    answer_placeholder.markdown(restored_answer)
+    st.session_state.setdefault("history", []).append({"question": question, "sql": result["sql"], "rows": result["result"]["row_count"], "duration_ms": result["result"]["duration_ms"]})
+    st.download_button("Download result CSV", data=__import__("pandas").DataFrame(display_rows).to_csv(index=False), file_name="query_result.csv", mime="text/csv")
+    with st.expander("Recent query history"):
+        st.dataframe(st.session_state["history"][-10:], use_container_width=True, hide_index=True)
 else:
     st.info("Choose an example or type a question above to begin.")
