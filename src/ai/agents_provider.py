@@ -1,11 +1,15 @@
 """OpenAI Agents SDK provider connected to the local MCP server over stdio."""
 import asyncio
 import sys
+import logging
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from agents import Agent, Runner
 from agents.mcp import MCPServerStdio
+from src.ai.openai_provider import OpenAISQLProvider
+
+log = logging.getLogger(__name__)
 
 
 class AgentsMCPSQLProvider:
@@ -18,8 +22,15 @@ class AgentsMCPSQLProvider:
     def generate_sql(self, question: str, context: str) -> str:
         # Streamlit reruns can own an event loop. Run the MCP async session in
         # an isolated worker thread so its loop is created and closed cleanly.
-        with ThreadPoolExecutor(max_workers=1) as pool:
-            return pool.submit(lambda: asyncio.run(self._generate_sql(question, context))).result()
+        try:
+            with ThreadPoolExecutor(max_workers=1) as pool:
+                return pool.submit(lambda: asyncio.run(self._generate_sql(question, context))).result()
+        except Exception as exc:
+            # Keep the application usable if a local MCP subprocess has a
+            # transient event-loop/stdio failure. SQL validation remains the
+            # mandatory gate after this fallback.
+            log.warning("MCP agent unavailable; using direct OpenAI fallback: %s", exc)
+            return OpenAISQLProvider(self.model).generate_sql(question, context)
 
     async def _generate_sql(self, question: str, context: str) -> str:
         server = MCPServerStdio(
