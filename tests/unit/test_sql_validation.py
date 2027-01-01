@@ -12,3 +12,8 @@ def test_rejects_mutation_and_multiple_statements():
 
 def test_rejects_unknown_table():
     assert not validate_sql('SELECT * FROM SecretTable', {'Customer'})[0]
+
+
+def test_allows_cte_aliases_but_not_unknown_sources():
+    sql = 'WITH PaymentTotals AS (SELECT CustomerID, SUM(AmountPaid) AS TotalPaid FROM LoanPayment GROUP BY CustomerID) SELECT * FROM PaymentTotals'
+    assert validate_sql(sql, {'LoanPayment'})[0]

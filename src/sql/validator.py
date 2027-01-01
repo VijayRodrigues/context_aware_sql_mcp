@@ -20,7 +20,10 @@ def validate_sql(sql: str, allowed_tables: set[str]) -> tuple[bool, str]:
     if not isinstance(tree, (exp.Select, exp.Union, exp.With)) and not tree.find(exp.Select): return False, "Only SELECT queries are allowed."
     for node in tree.walk():
         if node.key in BLOCKED: return False, f"SQL operation is not allowed: {node.key}"
+    cte_names = {cte.alias_or_name.lower() for cte in tree.find_all(exp.CTE) if cte.alias_or_name}
+    allowed_lower = {t.lower() for t in allowed_tables}
     for table in tree.find_all(exp.Table):
         name = table.name
-        if name and name.lower() not in {t.lower() for t in allowed_tables}: return False, f"Table is not allowed: {name}"
+        if name and name.lower() not in allowed_lower and name.lower() not in cte_names:
+            return False, f"Table is not allowed: {name}"
     return True, "SQL is valid and read-only."

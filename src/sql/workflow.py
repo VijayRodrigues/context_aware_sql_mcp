@@ -17,9 +17,13 @@ class QueryWorkflow:
     provider: Any
     privacy_policy: PrivacyPolicy | None = None
     mappings: PseudonymMappings | None = None
+    selected_tables: list[str] | None = None
 
     def run(self, question: str) -> dict[str, Any]:
         schema = discover_schema(self.settings)
+        if self.selected_tables:
+            selected = set(self.selected_tables)
+            schema = type(schema)([t for t in schema.tables if t.name in selected], [f for f in schema.foreign_keys if f.source_table in selected and f.target_table in selected], schema.views)
         context = ContextBuilder(schema, self.settings.synthetic_data_dir).as_text(question)
         sql = self.provider.generate_sql(question, context)
         allowed = {t.name for t in schema.tables} | {v[1] for v in schema.views}
