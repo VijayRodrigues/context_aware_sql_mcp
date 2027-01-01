@@ -74,4 +74,8 @@ if st.button("Ask", type="primary", disabled=not question.strip()):
             text = chunk.choices[0].delta.content if chunk.choices else None
             if text: yield text
     answer = st.write_stream(stream_answer)
-    st.session_state["last_answer"] = restore_response(answer, policy, mappings)
+    restored_answer = restore_response(answer, policy, mappings)
+    st.session_state["last_answer"] = restored_answer
+    if restored_answer != answer:
+        st.markdown("**Final answer**")
+        st.write(restored_answer)
